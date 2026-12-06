@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Askway – TikTok connection</title><link rel="stylesheet" href="style.css"><link rel="icon" href="icon.png"></head><body><main>
+<nav><a href="./">Home</a><a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a></nav>
+<h1>TikTok connection</h1>
+<p id="msg">Finishing the connection…</p>
+<script>
+// TikTok Login Kit sends the account owner back here with a one-time code. The code is handed to the Askway
+// publishing tool running on the owner's own computer, which exchanges it for a token and keeps it there.
+const q = new URLSearchParams(location.search), m = document.getElementById("msg");
+if (q.get("error")) m.textContent = "TikTok did not connect: " + (q.get("error_description") || q.get("error"));
+else if (q.get("code")) location.replace("http://127.0.0.1:8765/tiktok/callback?" + q.toString());
+else m.textContent = "Open the Askway publishing tool and press “Connect TikTok” to start.";
+</script>
+<footer>Askway · Contact: <a href="mailto:sfsilver01@gmail.com">sfsilver01@gmail.com</a></footer></main></body></html>
