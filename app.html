@@ -154,7 +154,7 @@ async function videos() {
     tr.insertCell().textContent = v.create_time ? new Date(v.create_time * 1000).toLocaleDateString() : "";
     for (const k of ["view_count", "like_count", "comment_count", "share_count"]) { const c = tr.insertCell(); c.className = "n"; c.textContent = v[k] ?? "–"; }
   }
-  $("empty").textContent = (r.videos || []).length ? "" : (r.error ? "Could not load the videos: " + r.error : "No public videos on this account yet.");
+  $("empty").textContent = (r.videos || []).length ? "" : (r.error ? "Could not load the videos: " + r.error : "No public videos to list yet. TikTok lists only public videos; videos posted as “Only me” (test mode) appear here after they are made public.");
 }
 $("login").onclick = async () => { location.href = (await api("/api/login_url")).url; };
 $("logout").onclick = async () => { await api("/api/disconnect", {}); location.hash = ""; location.reload(); };
