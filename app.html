@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Askway – Publishing tool</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon.png">
+<style>
+main{max-width:980px}
+.card{background:#fff;border-radius:16px;padding:20px 24px;margin:18px 0;box-shadow:0 1px 4px rgba(90,50,40,.12)}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.btn{background:#c8202d;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:1rem;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:#c8202d;border:1px solid #c8202d}
+.btn:disabled{background:#d8c8c0;cursor:not-allowed}
+.me{display:flex;align-items:center;gap:14px}.me img{width:56px;height:56px;border-radius:50%}
+.stats{display:flex;gap:28px;margin-top:12px}.stats b{display:block;font-size:1.5rem}
+video{width:240px;border-radius:12px;background:#000}
+textarea{width:100%;min-height:150px;font:inherit;padding:10px;border:1px solid #d8c8c0;border-radius:10px;box-sizing:border-box}
+select{font:inherit;padding:8px;border-radius:8px;border:1px solid #d8c8c0}
+label.line{display:block;margin:8px 0}.muted{color:#7a5a50;font-size:.92rem}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #f0e2d8}td.n,th.n{text-align:right}
+td img{width:44px;border-radius:6px;vertical-align:middle;margin-right:8px}
+.note{background:#fff0e0;border-radius:10px;padding:10px 14px;margin:10px 0}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="./">Home</a><a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a></nav>
+<h1>Askway publishing tool</h1>
+<p class="muted">Posts Askway's own lesson videos to Askway's TikTok account and shows their statistics. <span id="mode"></span></p>
+
+<div id="offline" class="note hide">The Askway helper is not running on this computer. Start <code>tiktok_tool.py</code> and reload this page.</div>
+
+<section class="card" id="connect">
+  <h2>1. TikTok account</h2>
+  <div id="loggedout">
+    <p>Connect the TikTok account that the lessons are posted to.</p>
+    <button class="btn" id="login">Connect TikTok</button>
+  </div>
+  <div id="loggedin" class="hide">
+    <div class="me"><img id="avatar" alt=""><div><b id="name"></b><div class="muted" id="uname"></div></div>
+      <button class="btn ghost" id="logout" style="margin-left:auto">Disconnect</button></div>
+    <div class="stats"><div><b id="followers">–</b>Followers</div><div><b id="likes">–</b>Likes</div><div><b id="vcount">–</b>Videos</div><div><b id="following">–</b>Following</div></div>
+  </div>
+</section>
+
+<section class="card hide" id="post">
+  <h2>2. Post a lesson to TikTok</h2>
+  <div class="row">
+    <div><label>Video<br><select id="ep"></select></label><br><br><video id="preview" controls muted playsinline></video></div>
+    <div style="flex:1;min-width:320px">
+      <p>Posting to: <b id="creator"></b></p>
+      <label>Caption<textarea id="caption" maxlength="2200"></textarea></label>
+      <label class="line">Who can view this video
+        <select id="privacy"><option value="">Select…</option></select></label>
+      <div><span>Allow users to:</span>
+        <label><input type="checkbox" id="comment"> Comment</label>
+        <label><input type="checkbox" id="duet"> Duet</label>
+        <label><input type="checkbox" id="stitch"> Stitch</label></div>
+      <label class="line"><input type="checkbox" id="aigc" checked> AI-generated content (this video's images, voices and music are made with AI)</label>
+      <label class="line"><input type="checkbox" id="commercial"> Disclose video content <span class="muted">– turn on if this video promotes yourself, a brand, product or service</span></label>
+      <div id="comm" class="hide" style="margin-left:24px">
+        <label class="line"><input type="checkbox" id="own"> Your brand <span class="muted">(labelled “Promotional content”)</span></label>
+        <label class="line"><input type="checkbox" id="branded"> Branded content <span class="muted">(labelled “Paid partnership”; cannot be private)</span></label>
+      </div>
+      <p class="muted" id="agree">By posting, you agree to TikTok's <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</p>
+      <label class="line"><input type="checkbox" id="consent"> I have reviewed the video and the settings above.</label>
+      <button class="btn" id="go" disabled>Post to TikTok</button>
+      <p id="result"></p>
+    </div>
+  </div>
+</section>
+
+<section class="card hide" id="stats">
+  <h2>3. Our videos on TikTok</h2>
+  <table><thead><tr><th>Video</th><th>Posted</th><th class="n">Views</th><th class="n">Likes</th><th class="n">Comments</th><th class="n">Shares</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="muted" id="empty"></p>
+  <button class="btn ghost" id="refresh">Refresh</button>
+</section>
+
+<footer>Askway · Contact: <a href="mailto:sfsilver01@gmail.com">sfsilver01@gmail.com</a></footer>
+</main>
+<script>
+const API = "http://127.0.0.1:8765", $ = id => document.getElementById(id);
+const api = (p, body) => fetch(API + p, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {}).then(r => r.json());
+const show = (id, on) => $(id).classList.toggle("hide", !on);
+const LABEL = {PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me"};
+let eps = [], creator = null;
+
+async function init() {
+  let st;
+  try { st = await api("/api/status"); } catch (e) { show("offline", true); return; }
+  $("mode").textContent = st.mode === "sandbox" ? "(test mode)" : "";
+  show("loggedout", !st.connected); show("loggedin", st.connected); show("post", st.connected); show("stats", st.connected);
+  if (!st.connected) return;
+  const u = st.user;
+  $("avatar").src = u.avatar_url || "icon.png"; $("name").textContent = u.display_name || ""; $("uname").textContent = u.username ? "@" + u.username : "";
+  $("followers").textContent = u.follower_count ?? "–"; $("likes").textContent = u.likes_count ?? "–";
+  $("vcount").textContent = u.video_count ?? "–"; $("following").textContent = u.following_count ?? "–";
+  creator = await api("/api/creator");
+  $("creator").textContent = (creator.creator_nickname || "") + (creator.creator_username ? " (@" + creator.creator_username + ")" : "");
+  for (const o of creator.privacy_level_options || []) $("privacy").add(new Option(LABEL[o] || o, o));
+  for (const [id, key] of [["comment", "comment_disabled"], ["duet", "duet_disabled"], ["stitch", "stitch_disabled"]])
+    if (creator[key]) { $(id).disabled = true; $(id).parentElement.title = "Turned off in this account's TikTok settings"; }
+  eps = (await api("/api/episodes")).episodes;
+  for (const e of eps) $("ep").add(new Option(e.id, e.id));
+  if (eps.length) { $("ep").value = eps[eps.length - 1].id; pick(); }
+  videos();
+}
+function pick() {
+  const e = eps.find(x => x.id === $("ep").value);
+  $("caption").value = e.caption; $("preview").src = API + "/media/" + e.id + ".mp4";
+}
+function check() {
+  const c = $("commercial").checked, b = $("branded").checked, o = $("own").checked;
+  show("comm", c);
+  const only = [...$("privacy").options].find(x => x.value === "SELF_ONLY");
+  if (only) { only.disabled = c && b; if (c && b && $("privacy").value === "SELF_ONLY") $("privacy").value = ""; }
+  $("agree").innerHTML = "By posting, you agree to TikTok's " + (c && b ? '<a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Branded Content Policy</a> and ' : "") +
+    '<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.';
+  $("go").disabled = !($("privacy").value && $("consent").checked && (!c || b || o));
+  $("go").title = c && !b && !o ? "Choose whether the content promotes yourself, a third party, or both" : "";
+}
+async function post() {
+  const d = $("preview").duration, max = creator.max_video_post_duration_sec;
+  if (max && d && d > max) { $("result").textContent = "This video is longer than this account may post (" + max + " s)."; return; }
+  $("go").disabled = true; $("result").textContent = "Sending the video to TikTok…";
+  const c = $("commercial").checked;
+  const r = await api("/api/post", {id: $("ep").value, caption: $("caption").value, privacy: $("privacy").value, comment: $("comment").checked,
+    duet: $("duet").checked, stitch: $("stitch").checked, aigc: $("aigc").checked, own_brand: c && $("own").checked, branded: c && $("branded").checked, consent: true});
+  if (r.error) { $("result").textContent = "Could not start: " + r.error; check(); return; }
+  const t = setInterval(async () => {
+    const j = await api("/api/job?id=" + r.job);
+    if (!j.done) { $("result").textContent = j.step === "uploading" ? "Uploading the video…" : "TikTok is processing the video. This can take a few minutes…"; return; }
+    clearInterval(t);
+    $("result").textContent = j.fail ? "TikTok did not publish the video: " + j.fail : "Posted ✔ The video is now on the TikTok account (it can take a few minutes to appear on the profile).";
+    $("consent").checked = false; check(); videos();
+  }, 3000);
+}
+async function videos() {
+  const r = await api("/api/videos"), tb = $("rows");
+  tb.innerHTML = "";
+  for (const v of r.videos || []) {
+    const tr = tb.insertRow(), a = document.createElement("a"), img = document.createElement("img");
+    img.src = v.cover_image_url || "icon.png"; a.href = v.share_url || "#"; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = (v.title || "(no caption)").slice(0, 60);
+    const td = tr.insertCell(); td.append(img, a);
+    tr.insertCell().textContent = v.create_time ? new Date(v.create_time * 1000).toLocaleDateString() : "";
+    for (const k of ["view_count", "like_count", "comment_count", "share_count"]) { const c = tr.insertCell(); c.className = "n"; c.textContent = v[k] ?? "–"; }
+  }
+  $("empty").textContent = (r.videos || []).length ? "" : (r.error ? "Could not load the videos: " + r.error : "No public videos on this account yet.");
+}
+$("login").onclick = async () => { location.href = (await api("/api/login_url")).url; };
+$("logout").onclick = async () => { await api("/api/disconnect", {}); location.hash = ""; location.reload(); };
+$("ep").onchange = pick; $("go").onclick = post; $("refresh").onclick = () => { init_stats(); };
+async function init_stats() { const st = await api("/api/status"); if (st.connected) { $("followers").textContent = st.user.follower_count ?? "–"; $("likes").textContent = st.user.likes_count ?? "–"; $("vcount").textContent = st.user.video_count ?? "–"; } videos(); }
+for (const id of ["privacy", "consent", "commercial", "own", "branded"]) $(id).onchange = check;
+init();
+</script>
+</body>
+</html>
