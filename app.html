@@ -102,6 +102,8 @@ async function init() {
   $("vcount").textContent = u.video_count ?? "–"; $("following").textContent = u.following_count ?? "–";
   creator = await api("/api/creator");
   if (creator.error) { $("creator").textContent = "(could not read the account: " + creator.error.slice(0, 120) + ")"; return; }
+  if (!u.display_name) { $("name").textContent = creator.creator_nickname || ""; $("uname").textContent = creator.creator_username ? "@" + creator.creator_username : ""; }
+  if (!u.avatar_url && creator.creator_avatar_url) $("avatar").src = creator.creator_avatar_url;
   $("creator").textContent = (creator.creator_nickname || "") + (creator.creator_username ? " (@" + creator.creator_username + ")" : "");
   for (const o of creator.privacy_level_options || []) $("privacy").add(new Option(LABEL[o] || o, o));
   for (const [id, key] of [["comment", "comment_disabled"], ["duet", "duet_disabled"], ["stitch", "stitch_disabled"]])
