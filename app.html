@@ -96,10 +96,12 @@ async function init() {
   show("loggedout", !st.connected); show("loggedin", st.connected); show("post", st.connected); show("stats", st.connected);
   if (!st.connected) return;
   const u = st.user;
+  if ((st.missing || []).includes("follower_count")) { const d = document.createElement("div"); d.className = "note"; d.textContent = "Connected, but the statistics permission was not granted, so follower and video numbers are not shown. Press Disconnect, connect again and keep every permission switched on."; $("connect").append(d); }
   $("avatar").src = u.avatar_url || "icon.png"; $("name").textContent = u.display_name || ""; $("uname").textContent = u.username ? "@" + u.username : "";
   $("followers").textContent = u.follower_count ?? "–"; $("likes").textContent = u.likes_count ?? "–";
   $("vcount").textContent = u.video_count ?? "–"; $("following").textContent = u.following_count ?? "–";
   creator = await api("/api/creator");
+  if (creator.error) { $("creator").textContent = "(could not read the account: " + creator.error.slice(0, 120) + ")"; return; }
   $("creator").textContent = (creator.creator_nickname || "") + (creator.creator_username ? " (@" + creator.creator_username + ")" : "");
   for (const o of creator.privacy_level_options || []) $("privacy").add(new Option(LABEL[o] || o, o));
   for (const [id, key] of [["comment", "comment_disabled"], ["duet", "duet_disabled"], ["stitch", "stitch_disabled"]])
@@ -157,6 +159,8 @@ $("logout").onclick = async () => { await api("/api/disconnect", {}); location.h
 $("ep").onchange = pick; $("go").onclick = post; $("refresh").onclick = () => { init_stats(); };
 async function init_stats() { const st = await api("/api/status"); if (st.connected) { $("followers").textContent = st.user.follower_count ?? "–"; $("likes").textContent = st.user.likes_count ?? "–"; $("vcount").textContent = st.user.video_count ?? "–"; } videos(); }
 for (const id of ["privacy", "consent", "commercial", "own", "branded"]) $(id).onchange = check;
+const herr = decodeURIComponent((location.hash.match(/error=(.*)/) || [])[1] || "");
+if (herr) { const d = document.createElement("div"); d.className = "note"; d.textContent = "TikTok connection failed: " + herr; document.querySelector("main").insertBefore(d, $("connect")); }
 init();
 </script>
 </body>
